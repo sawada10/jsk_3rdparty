@@ -75,18 +75,28 @@ class GoogleCloudStreamingRecognizer(object):
             for response in responses:
                 if self._stop_evt.is_set():
                     break
-                for result in response.results:
-                    if not result.alternatives:
-                        continue
-                    text = result.alternatives[0].transcript
-                    with self._lock:
-                        if text != self._latest_text:
-                            self._latest_text = text
-                            self._last_text_change = time.time()
-                        if (result.is_final and text.strip()
-                                and text != self._committed_text):
-                            self._endpoint = True
-        except Exception:
+                # Google splits one hypothesis into results of different
+                # stabilities, e.g. a stable "俺に答えられるかな" and an unstable
+                # " と思ってた。": the hypothesis is all of them, not the last
+                results = [r for r in response.results if r.alternatives]
+                if not results:
+                    continue
+                text = "".join(r.alternatives[0].transcript for r in results)
+                is_final = any(r.is_final for r in results)
+                with self._lock:
+                    if text != self._latest_text:
+                        self._latest_text = text
+                        self._last_text_change = time.time()
+                    if (is_final and text.strip()
+                            and text != self._committed_text):
+                        self._endpoint = True
+        except Exception as e:
+            if self._stop_evt.is_set():
+                return  # closed by stop_stream()
+            if isinstance(e, self._permanent_errors):
+                # accept_waveform() raises this instead of reconnecting
+                self.fatal_error = e
+                return
             # 305s session limit / network glitches — restart lazily on the
             # next accept_waveform().
             pass
