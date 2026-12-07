@@ -28,8 +28,9 @@
   <run_depend>python3-pycryptodome</run_depend> <!-- melodic requries to install python3-pycryptodome for rosbag with python3 -->
   <run_depend>python3-gnupg</run_depend>
 
-  <test_depend>rostest</test_depend>
-  <test_depend>roslaunch</test_depend>
+  <test_depend condition="$ROS_VERSION == 1">rostest</test_depend>
+  <test_depend condition="$ROS_VERSION == 1">roslaunch</test_depend>
+  <test_depend condition="$ROS_VERSION == 2">ament_cmake_pytest</test_depend>
 
   <export>
     <pip_requirements>requirements.txt</pip_requirements>
