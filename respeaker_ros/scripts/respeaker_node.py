@@ -72,9 +72,16 @@ class RespeakerNode(object):
 
     def on_config(self, config, level):
         if self.config is None:
-            # first get value from device and set them as ros parameters
+            # first write the parameters given at start (e.g. <param name="AGCONOFF" value="false" /> of a
+            # launch file) to the device, get the others from it, and set them as ros parameters
+            # (the change of jsk_3rdparty#607 to the upstream respeaker_node.py)
             for name in config.keys():
-                config[name] = self.respeaker.read(name)
+                given = rospy.get_param("~" + name, None)
+                if given is not None:
+                    self.respeaker.write(name, given)
+                    config[name] = given
+                else:
+                    config[name] = self.respeaker.read(name)
         else:
             # if there is different values, write them to device
             for name, value in config.items():
