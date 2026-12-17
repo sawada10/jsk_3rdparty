@@ -230,6 +230,7 @@ class ROSSpeechRecognition(object):
                     model=rospy.get_param("~google_cloud_model", ""),
                     endpoint_stable_s=rospy.get_param(
                         "~google_cloud_endpoint_stable_s", 1.0),
+                    logwarn=rospy.logwarn,
                 )
                 rospy.loginfo("GoogleCloudStream recognizer ready (lang=%s)",
                               self.language)
@@ -406,6 +407,13 @@ class ROSSpeechRecognition(object):
                 try:
                     self._stream_recognizer.accept_waveform(sr, arr)
                 except Exception as e:
+                    if self._stream_recognizer.fatal_error is not None:
+                        # reconnecting cannot fix it (e.g. invalid credential)
+                        rospy.logerr("%s. Speech recognition stopped; check "
+                                     "~google_cloud_credentials_json / "
+                                     "GOOGLE_APPLICATION_CREDENTIALS and the Speech-to-Text API "
+                                     "of the project", e)
+                        break
                     rospy.logerr("streaming accept_waveform failed: %s", e)
                     continue
                 if self._stream_recognizer.is_endpoint(None):

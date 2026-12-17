@@ -39,8 +39,16 @@ def _new_part(text, given):
 class GoogleCloudStreamingRecognizer(object):
 
     def __init__(self, sample_rate=16000, language_code="ja-JP", model="",
-                 endpoint_stable_s=1.0):
+                 endpoint_stable_s=1.0, logwarn=None):
+        from google.api_core import exceptions as gexc
         from google.cloud import speech_v1 as speech
+        # called with a message when the gRPC stream fails (e.g. rospy.logwarn)
+        self._logwarn = logwarn
+        # errors that reconnecting cannot fix (bad credential, API disabled,
+        # bad config): the stream is not restarted after one of them
+        self._permanent_errors = (gexc.Unauthenticated, gexc.PermissionDenied,
+                                  gexc.InvalidArgument, gexc.NotFound)
+        self.fatal_error = None
         self._speech = speech
         self._client = speech.SpeechClient()
         self._sample_rate = sample_rate
@@ -143,13 +151,18 @@ class GoogleCloudStreamingRecognizer(object):
                 return
             # 305s session limit / network glitches — restart lazily on the
             # next accept_waveform().
-            pass
+            if self._logwarn is not None:
+                self._logwarn("GoogleCloudStream stream closed, reconnecting: {}: {}"
+                              .format(type(e).__name__, e))
 
     def create_stream(self):
         self._start_stream()
         return self
 
     def accept_waveform(self, sample_rate, arr_float32):
+        if self.fatal_error is not None:
+            raise RuntimeError("GoogleCloudStream failed: {}: {}".format(
+                type(self.fatal_error).__name__, self.fatal_error))
         if self._thread is None or not self._thread.is_alive():
             self._start_stream()
         pcm = (np.clip(arr_float32, -1, 1) * 32767).astype(np.int16).tobytes()
