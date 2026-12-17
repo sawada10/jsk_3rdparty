@@ -114,8 +114,13 @@ class GoogleCloudStreamingRecognizer(object):
 
     def _stream_thread(self):
         try:
+            # retry=None: the default retry of streaming_recognize (e.g. on
+            # ServiceUnavailable) resends the requests without the
+            # streaming_config, which the generator has already given, and
+            # Google answers InvalidArgument "Malordered Data Received"; the
+            # stream is reopened by accept_waveform() instead
             responses = self._client.streaming_recognize(
-                self._streaming_config, self._audio_gen())
+                self._streaming_config, self._audio_gen(), retry=None)
             for response in responses:
                 if self._stop_evt.is_set():
                     break

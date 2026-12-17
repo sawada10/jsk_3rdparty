@@ -61,7 +61,7 @@ class FakeClient(object):
     def __init__(self):
         self.responses = queue.Queue()
 
-    def streaming_recognize(self, config, requests):
+    def streaming_recognize(self, config, requests, retry=None):
         def gen():
             while True:
                 item = self.responses.get()

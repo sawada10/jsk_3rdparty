@@ -413,6 +413,9 @@ class ROSSpeechRecognition(object):
                                      "~google_cloud_credentials_json / "
                                      "GOOGLE_APPLICATION_CREDENTIALS and the Speech-to-Text API "
                                      "of the project", e)
+                        # the node ends, not to stay alive deaf: respawn="true" of a
+                        # launch file starts it again, with a new stream
+                        rospy.signal_shutdown("GoogleCloudStream failed")
                         break
                     rospy.logerr("streaming accept_waveform failed: %s", e)
                     continue
